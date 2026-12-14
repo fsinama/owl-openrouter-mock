@@ -1,0 +1,39 @@
+{
+  "defaults": {
+    "models": ["openai/gpt-4o-mini", "anthropic/claude-sonnet", "mock/echo"],
+    "chunkSize": 8,
+    "chunkDelayMs": 5
+  },
+  "rules": [
+    {
+      "id": "greeting",
+      "match": { "content": "^(hello|hi)\\b(.*)", "flags": "i" },
+      "response": { "content": "Hello from {{model}}! You said:{{match.2}}" }
+    },
+    {
+      "id": "weather-tool",
+      "match": { "content": "weather in (\\w+)", "flags": "i", "hasTools": true },
+      "response": { "toolCalls": [{ "name": "get_weather", "arguments": { "city": "Paris" } }] }
+    },
+    {
+      "id": "flaky",
+      "match": { "content": "flaky" },
+      "sequence": [
+        { "error": { "status": 503, "message": "Upstream overloaded" } },
+        { "response": { "content": "Recovered after a retry" } }
+      ]
+    },
+    {
+      "id": "primary-down",
+      "match": { "model": "^openai/", "content": "fallback" },
+      "error": { "status": 429, "retryAfter": 1 }
+    },
+    {
+      "id": "slow",
+      "match": { "content": "slow" },
+      "latencyMs": 300,
+      "response": { "content": "Finally." }
+    }
+  ],
+  "fallback": { "response": { "content": "Mock response to: {{lastUserMessage}}" } }
+}
